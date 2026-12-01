@@ -5,27 +5,31 @@
 #include "store.h"
 
 #define STORE_OFFSET (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
-#define STORE_MAGIC 0x414C524Du /* "ALRM" */
+#define STORE_MAGIC 0x32524C41u /* "ALR2"; older records are ignored */
 
 typedef struct {
     uint32_t magic;
-    uint16_t minute;
-    uint8_t enabled, check;
+    store_t s;
+    uint8_t check;
 } rec_t;
 
-static uint8_t check(const rec_t *r)
+static uint8_t check(const store_t *s)
 {
-    return (uint8_t)(r->minute ^ (r->minute >> 8) ^ r->enabled ^ 0x5A);
+    const uint8_t *b = (const uint8_t *)s;
+    uint8_t c = 0x5A;
+    for (size_t i = 0; i < sizeof *s; i++)
+        c = (uint8_t)(c * 31 + b[i]);
+    return c;
 }
 
-int store_load(uint16_t *minute, uint8_t *enabled)
+int store_load(store_t *s)
 {
     rec_t r;
     memcpy(&r, (const void *)(XIP_BASE + STORE_OFFSET), sizeof r);
-    if (r.magic != STORE_MAGIC || r.check != check(&r) || r.minute >= 24 * 60 || r.enabled > 1)
+    if (r.magic != STORE_MAGIC || r.check != check(&r.s) || r.s.minute >= 24 * 60 || r.s.enabled > 1 ||
+        r.s.speed < 10 || r.s.speed > 100 || r.s.snooze_min < 1 || r.s.snooze_min > 30)
         return 0;
-    *minute = r.minute;
-    *enabled = r.enabled;
+    *s = r.s;
     return 1;
 }
 
@@ -35,11 +39,14 @@ static void write_page(void *page)
     flash_range_program(STORE_OFFSET, page, FLASH_PAGE_SIZE);
 }
 
-void store_save(uint16_t minute, uint8_t enabled)
+void store_save(const store_t *s)
 {
     static uint8_t page[FLASH_PAGE_SIZE];
-    rec_t r = {STORE_MAGIC, minute, enabled, 0};
-    r.check = check(&r);
+    rec_t r;
+    memset(&r, 0, sizeof r);
+    r.magic = STORE_MAGIC;
+    r.s = *s;
+    r.check = check(s);
     memset(page, 0xFF, sizeof page);
     memcpy(page, &r, sizeof r);
     /* Interrupts (including Wi-Fi) pause for the ~50 ms erase. */

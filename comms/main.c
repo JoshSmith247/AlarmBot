@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "lwip/apps/sntp.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
@@ -14,6 +15,7 @@
 #include "store.h"
 #include "tz.h"
 #include "ui.h"
+#include "view.h"
 
 #ifndef TZ_DST
 #define TZ_DST TZ_DST_NONE
@@ -59,6 +61,21 @@ int main(void)
     ui_init();
     cloud_init();
 
+    app_t app;
+    app_init(&app, &(app_io_t){send, ui_buzzer, ui_face, say});
+    store_t saved = {0};
+    if (store_load(&saved)) {
+        app_set_alarm(&app, saved.minute, saved.days, saved.enabled);
+        app.speed = saved.speed;
+        app.snooze_min = saved.snooze_min;
+        printf("saved alarm %02u:%02u days 0x%02x %s, speed %u, snooze %u min\n", saved.minute / 60, saved.minute % 60, saved.days, saved.enabled ? "on" : "off",
+               saved.speed, saved.snooze_min);
+    }
+    static uint8_t fb[VIEW_BYTES];
+    view_draw(fb, &app, 0, 0, 0); /* show something during the Wi-Fi connect */
+    ui_screen(fb);
+    ui_tick(0);
+
     if (cyw43_arch_init())
         return 1;
     cyw43_arch_enable_sta_mode();
@@ -72,18 +89,10 @@ int main(void)
     sntp_init();
     cyw43_arch_lwip_end();
 
-    app_t app;
-    app_init(&app, &(app_io_t){send, ui_buzzer, ui_face, say});
-    uint16_t saved_minute = 0;
-    uint8_t saved_on = 0;
-    if (store_load(&saved_minute, &saved_on)) {
-        app_set_alarm(&app, saved_minute, saved_on);
-        printf("saved alarm %02u:%02u %s\n", saved_minute / 60, saved_minute % 60, saved_on ? "on" : "off");
-    }
     proto_rx_t rx = {0};
     proto_msg_t msg;
     char line[48];
-    uint32_t next_wifi = 15000;
+    uint32_t next_wifi = 15000, next_screen = 0, next_status = 0;
 
     while (true) {
         uint32_t now = to_ms_since_boot(get_absolute_time());
@@ -95,16 +104,31 @@ int main(void)
             printf("cmd '%s' at %02lu:%02lu:%02lu\n", line, (unsigned long)(t / 3600 % 24), (unsigned long)(t / 60 % 60), (unsigned long)(t % 60));
             if (cmd_run(&app, line, now))
                 cloud_publish("bad command");
-            if (app.sched.minute != saved_minute || app.sched.enabled != saved_on) {
-                saved_minute = app.sched.minute;
-                saved_on = app.sched.enabled;
-                store_save(saved_minute, saved_on);
+            store_t now_set = {app.sched.minute, app.sched.days, app.sched.enabled, app.speed, app.snooze_min};
+            if (memcmp(&now_set, &saved, sizeof saved)) {
+                saved = now_set;
+                store_save(&saved);
             }
         }
-        app_tick(&app, local_now(now), now);
+        uint32_t local = local_now(now);
+        app_tick(&app, local, now);
+        int wifi = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP;
+        if ((int32_t)(now - next_screen) >= 0) {
+            next_screen = now + 250;
+            view_draw(fb, &app, local, now, wifi);
+            ui_screen(fb);
+        }
+        ui_tick(now);
+        if ((int32_t)(now - next_status) >= 0) {
+            next_status = now + 3000; /* one window per server poll */
+            char st[24] = "";
+            if (app.link_report == LINK_UP)
+                snprintf(st, sizeof st, "%u.%u.%u", app.ctl_state, app_take_flags(&app), app.batt_mv);
+            cloud_status(st);
+        }
         if ((int32_t)(now - next_wifi) >= 0) {
             next_wifi = now + 15000;
-            if (cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) != CYW43_LINK_UP)
+            if (!wifi)
                 cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASS, WIFI_AUTH);
         }
         cyw43_arch_poll();

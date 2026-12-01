@@ -16,7 +16,7 @@
 
 static struct tcp_pcb *pcb;
 static ip_addr_t server;
-static char rx[512], cmds[256], say[96];
+static char rx[512], cmds[256], say[96], status[24];
 static size_t rx_len, cmds_len;
 static uint8_t busy = 1, boot = 1;
 static uint32_t started, next_poll;
@@ -79,7 +79,7 @@ static err_t connected_cb(void *arg, struct tcp_pcb *p, err_t err)
     if (err != ERR_OK)
         return err;
     char req[256];
-    int n = snprintf(req, sizeof req, "GET /poll?key=%s&boot=%d&say=%s HTTP/1.0\r\nHost: %s\r\n\r\n", SERVER_KEY, boot, say, SERVER_HOST);
+    int n = snprintf(req, sizeof req, "GET /poll?key=%s&boot=%d&bot=%s&say=%s HTTP/1.0\r\nHost: %s\r\n\r\n", SERVER_KEY, boot, status, say, SERVER_HOST);
     tcp_write(p, req, n, TCP_WRITE_FLAG_COPY);
     return tcp_output(p);
 }
@@ -157,6 +157,13 @@ int cloud_poll(char *line, size_t n)
     }
     cyw43_arch_lwip_end();
     return got;
+}
+
+void cloud_status(const char *text)
+{
+    cyw43_arch_lwip_begin();
+    snprintf(status, sizeof status, "%s", text);
+    cyw43_arch_lwip_end();
 }
 
 void cloud_publish(const char *msg)

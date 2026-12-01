@@ -10,35 +10,109 @@
 <style>
   body { font: 18px system-ui; max-width: 24rem; margin: 2rem auto; padding: 0 1rem; }
   button, input { font: inherit; padding: .5rem .8rem; margin: .2rem 0; }
+  h2 { font-size: 1rem; margin: 1.5rem 0 .3rem; color: #333; }
   #status { color: #555; }
+  #status.alert { color: #b00020; font-weight: 600; }
+  #bot { color: #555; font-size: 15px; }
+  .days { display: flex; gap: .3rem; margin: .3rem 0; }
+  .days label { display: flex; flex-direction: column; align-items: center; font-size: 14px; }
+  .days input { margin: .2rem 0 0; padding: 0; width: 1.4rem; height: 1.4rem; }
+  .row { display: flex; align-items: center; gap: .6rem; }
+  input[type=range] { flex: 1; padding: 0; }
+  input[type=number] { width: 4rem; }
   li { color: #444; font-size: 14px; }
 </style>
 <h1>AlarmBot</h1>
 <p id="status">loading...</p>
+<p id="bot"></p>
+
+<h2>Alarm</h2>
 <input id="time" type="time" value="07:30">
-<button onclick="send('set ' + time.value)">Set alarm</button>
-<button onclick="send('off')">Off</button><br>
+<div class="days" id="days"></div>
+<button onclick="setAlarm()">Set alarm</button>
+<button onclick="send('off')">Off</button>
+
+<h2>Now</h2>
 <button onclick="send('ring')">Ring now</button>
+<button onclick="send('snooze')">Snooze</button>
 <button onclick="send('stop')">Stop</button>
+
+<h2>Settings</h2>
+<div class="row"><span>Flee speed</span><input id="speed" type="range" min="10" max="100" step="5"><span id="speedOut"></span></div>
+<div class="row"><span>Snooze</span><input id="snooze" type="number" min="1" max="30"> min</div>
+<button onclick="saveSettings()">Save settings</button>
+
+<h2>Events</h2>
 <ul id="events"></ul>
 <script>
-  const statusEl = document.getElementById("status"), eventsEl = document.getElementById("events");
+  const $ = (id) => document.getElementById(id);
+  const DAYS = "SMTWTFS", NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  $("days").innerHTML = NAMES.map((n, i) => `<label>${n}<input type="checkbox" data-i="${i}" checked></label>`).join("");
+  $("speed").oninput = () => ($("speedOut").textContent = $("speed").value + "%");
+
   const key = localStorage.key_ || (localStorage.key_ = prompt("Key") || "");
   async function api(path, opt) {
     const r = await fetch(path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key), opt);
     if (r.status === 401) { localStorage.removeItem("key_"); location.reload(); throw new Error("bad key"); }
     return r;
   }
-  async function send(cmd) {
-    await api("/api/cmd", { method: "POST", body: cmd });
+  async function send(...cmds) {
+    for (const cmd of cmds) await api("/api/cmd", { method: "POST", body: cmd });
     refresh();
   }
+  function setAlarm() {
+    const days = [...document.querySelectorAll("#days input")].map((c, i) => (c.checked ? DAYS[i] : "-")).join("");
+    if (days === "-------") return alert("Pick at least one day, or use Off.");
+    send(`set ${$("time").value} ${days}`);
+  }
+  function saveSettings() {
+    send(`speed ${$("speed").value}`, `snoozemin ${Math.min(30, Math.max(1, Math.round($("snooze").value) || 9))}`);
+  }
+
+  // Fills the form from saved settings once, so a refresh never overwrites what you are editing.
+  let filled = false;
+  function fill(s) {
+    if (filled) return;
+    filled = true;
+    $("time").value = s.alarm;
+    document.querySelectorAll("#days input").forEach((c, i) => (c.checked = (s.days || DAYS)[i] !== "-"));
+    $("speed").value = s.speed; $("speed").oninput();
+    $("snooze").value = s.snoozeMin;
+  }
+
+  function dayText(days) {
+    if (days === DAYS) return "every day";
+    if (days === "-MTWTF-") return "weekdays";
+    if (days === "S-----S") return "weekends";
+    return NAMES.filter((_, i) => days[i] !== "-").join(" ");
+  }
+
   async function refresh() {
     let s;
-    try { s = await (await api("/api/state")).json(); } catch { statusEl.textContent = "server unreachable"; return; }
-    const motion = s.motion === false ? " · MOTION BOARD NOT RESPONDING" : "";
-    statusEl.textContent = `${s.enabled ? "Alarm " + s.alarm : "Alarm off"} · bot ${s.online ? "online" : "offline"}${motion}${s.ringing ? " · RINGING" : ""}`;
-    eventsEl.innerHTML = s.events.slice().reverse().map((e) => `<li>${e.t.slice(11, 19)} ${e.text}</li>`).join("");
+    try { s = await (await api("/api/state")).json(); } catch { $("status").textContent = "server unreachable"; return; }
+    fill(s);
+    const alarm = s.enabled ? `Alarm ${s.alarm}, ${dayText(s.days || DAYS)}` : "Alarm off";
+    const parts = [alarm, `bot ${s.online ? "online" : "offline"}`];
+    if (s.motion === false) parts.push("MOTION BOARD NOT RESPONDING");
+    if (s.ringing) parts.push("RINGING");
+    if (s.snoozed) parts.push("snoozed");
+    $("status").textContent = parts.join(" · ");
+    $("status").className = s.motion === false || s.ringing ? "alert" : "";
+
+    const b = s.bot;
+    if (b) {
+      const seen = ["edge", "obstacle", "lifted"].filter((f) => b[f]);
+      const batt = b.batteryMv ? `battery ${(b.batteryMv / 1000).toFixed(1)} V${b.lowBattery ? " (LOW)" : ""}` : "battery not measured";
+      $("bot").textContent = `Motion board ${b.state}${seen.length ? " · saw " + seen.join(", ") : ""} · ${batt}`;
+    } else {
+      $("bot").textContent = "";
+    }
+
+    $("events").replaceChildren(...s.events.slice().reverse().map((e) => {
+      const li = document.createElement("li");
+      li.textContent = `${new Date(e.t).toLocaleTimeString()} ${e.text}`; // phone's local time, not UTC
+      return li;
+    }));
   }
   refresh();
   setInterval(refresh, 3000); // every 3 seconds

@@ -1,3 +1,5 @@
+#include <stdio.h>
+#include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/i2c.h"
@@ -64,6 +66,12 @@ void hw_init(void)
             imu_addr = a;
         }
     }
+    printf(imu_addr ? "imu at 0x%02x\n" : "imu not found\n", imu_addr);
+
+#if PIN_BATT >= 0
+    adc_init();
+    adc_gpio_init(PIN_BATT);
+#endif
 }
 
 static void servo_us(uint pin, int speed, int sign)
@@ -93,13 +101,35 @@ static uint16_t sonar_cm(uint trig, uint echo)
     return (time_us_64() - t) / 58;
 }
 
-void hw_sense(ctl_sense_t *s)
+void hw_motors_off(void)
+{
+    pwm_set_gpio_level(PIN_SERVO_L, 0);
+    pwm_set_gpio_level(PIN_SERVO_R, 0);
+}
+
+uint16_t hw_batt_mv(void)
+{
+#if PIN_BATT >= 0
+    adc_select_input(PIN_BATT - 26);
+    uint32_t sum = 0;
+    for (int i = 0; i < 16; i++)
+        sum += adc_read();
+    /* 12-bit ADC against the 3.3 V reference */
+    return (uint16_t)((uint64_t)sum * 3300 * BATT_SCALE_X1000 / (16 * 4095 * 1000));
+#else
+    return 0;
+#endif
+}
+
+void hw_sense(ctl_sense_t *s, int sonar)
 {
     static uint8_t turn;
     s->edge_l = gpio_get(PIN_EDGE_L) == EDGE_ACTIVE;
     s->edge_r = gpio_get(PIN_EDGE_R) == EDGE_ACTIVE;
 
-    if (turn++ % 3 == 0) {
+    if (!sonar) {
+        s->dist_cm[0] = s->dist_cm[1] = SONAR_NONE;
+    } else if (turn++ % 3 == 0) {
         static uint8_t which;
         s->dist_cm[which] = which ? sonar_cm(PIN_TRIG1, PIN_ECHO1) : sonar_cm(PIN_TRIG0, PIN_ECHO0);
         which ^= 1;

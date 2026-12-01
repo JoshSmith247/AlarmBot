@@ -6,6 +6,10 @@
 
 #define OBSTACLE_CM 20
 #define SONAR_NONE 0xFFFF
+#ifndef BATT_LOW_MV
+#define BATT_LOW_MV 4600 /* 4 x AA at 1.15 V each */
+#endif
+#define BATT_HYST_MV 200
 
 typedef void (*send_fn)(uint8_t type, const uint8_t *payload, uint8_t len);
 
@@ -13,6 +17,7 @@ typedef struct {
     uint8_t edge_l, edge_r;
     uint16_t dist_cm[2];
     int16_t acc[3];
+    uint16_t batt_mv; /* 0 when not measured */
 } ctl_sense_t;
 
 typedef struct {
@@ -20,7 +25,7 @@ typedef struct {
     lift_t lift;
     link_t link;
     send_fn send;
-    uint8_t last_state, last_flags;
+    uint8_t last_state, last_flags, batt_low;
     uint32_t next_report;
 } ctl_t;
 

@@ -24,6 +24,11 @@ int cloud_poll(char *line, size_t n)
     return 0;
 }
 
+void cloud_status(const char *text)
+{
+    (void)text;
+}
+
 void cloud_publish(const char *msg)
 {
     printf("pub: %s\n", msg);

@@ -4,8 +4,8 @@ A Pico 2W handles Wi-Fi and the cloud, a Pico 2 handles motion. They talk over U
 
 | Dir | What | Board |
 |---|---|---|
-| `comms/` | Wi-Fi, NTP, alarm schedule, commands, buzzer, face | Pico 2W (`pico2_w`) |
-| `control/` | Servos, edge and sonar sensors, IMU pick-up, flee state machine | Pico 2 (`pico2`) |
+| `comms/` | Wi-Fi, NTP, alarm schedule, commands, buzzer, OLED, eye matrices | Pico 2W (`pico2_w`) |
+| `control/` | Servos, edge and sonar sensors, IMU pick-up, flee state machine, battery, standby | Pico 2 (`pico2`) |
 | `common/` | UART frame protocol shared by both | |
 | `cad/` | Printable parts, one folder per group | |
 | `server/` | Node command server and phone page (no dependencies) | your laptop or a host |
@@ -26,9 +26,9 @@ Simulate the comms board in [Wokwi](https://docs.wokwi.com/vscode/getting-starte
 
 The simulated Pico 2 W joins `Wokwi-GUEST` and polls `host.wokwi.internal:3000` (settings in `comms/config_wokwi.h`). Reaching your own machine needs the Wokwi Private Gateway, which is a paid feature; on the free plan, point `SERVER_HOST` at a server reachable from the internet. Only the comms board is simulated, so it will report the control link as down.
 
-Layout: `fsm`, `lift`, `ctl` (control) and `app`, `cmd`, `sched` (comms) are plain C with no SDK calls. `hw.c`, `ui.c`, `cloud_serial.c` and the `main.c` files are the Pico layer.
+Layout: `fsm`, `lift`, `ctl` (control) and `app`, `cmd`, `sched`, `tz`, `view`, `eyes` (comms) are plain C with no SDK calls. `hw.c`, `ui.c`, `cloud_serial.c` and the `main.c` files are the Pico layer.
 
-Commands are text lines (`set 07:30`, `off`, `stop`, `ring`). The comms board polls `server/` every 3 s over plain HTTP, gets the queued lines back and runs them through `cmd_run`. It reports events (`ringing`, `caught`) on the same request. On boot it asks the server to resend the saved alarm, so a reboot does not lose it. Build with `-DCLOUD=serial` to take the same lines from USB serial instead.
+Commands are text lines: `set 07:30` (every day) or `set 07:30 -MTWTF-` (Sunday first, `-` for off), `off`, `ring`, `stop`, `snooze`, `speed 10-100` (flee speed), `snoozemin 1-30`. The comms board polls `server/` every 3 s over plain HTTP, gets the queued lines back and runs them through `cmd_run`. It reports events (`ringing`, `snoozed`, `caught`, `battery low`, ...) and the motion board's state, flags and battery voltage on the same request. On boot it asks the server to resend the saved alarm and settings. Build with `-DCLOUD=serial` to take the same lines from USB serial instead.
 
 Server:
 
@@ -38,6 +38,8 @@ The page is an installable PWA (manifest, icons, service worker). Full install n
 
 Set `SERVER_HOST`, `SERVER_PORT`, `SERVER_KEY` and `TZ_DST` in `comms/config.h`. The Pico and the server must be on the same network, or the server must be reachable from it. The link is plain HTTP, so use a private network or add TLS before exposing it.
 
-The comms board keeps the alarm in its last flash sector, so after a power cut it still rings without the server (once NTP has set the clock). `TZ_OFFSET_S` is standard time and `TZ_DST` picks the daylight saving rule (`TZ_DST_US`, `TZ_DST_EU` or `TZ_DST_NONE`). The comms board reports `motion board ok` / `motion board lost` as the control board's heartbeats come and go, and the page shows it.
+The comms board keeps the alarm and settings in its last flash sector, so after a power cut it still rings without the server (once NTP has set the clock). `TZ_OFFSET_S` is standard time and `TZ_DST` picks the daylight saving rule (`TZ_DST_US`, `TZ_DST_EU` or `TZ_DST_NONE`). The comms board reports `motion board ok` / `motion board lost` as the control board's heartbeats come and go, and the page shows it.
 
-Not done yet: TLS to a hosted server, OLED and eye matrices (`ui_face` only prints), keeping time without the network. Firmware compiles for both boards but has not run on hardware.
+Hardware-dependent settings are in `common/pins.h`: pins, buzzer polarity, OLED address, eye panel wiring order (`EYES_SERPENTINE`, `EYES_ROTATE180`) and brightness (`EYES_LEVEL`), and the battery divider (`PIN_BATT`, `BATT_SCALE_X1000`; `BATT_LOW_MV` is in `control/ctl.h`). The control board goes to standby after 10 s idle (no sonar pings, no servo pulses) and wakes on `ALARM_START`; the wake line (GP6) is not used.
+
+Not done yet: TLS to a hosted server, keeping time without the network, deep sleep. Firmware compiles for both boards but has not run on hardware.

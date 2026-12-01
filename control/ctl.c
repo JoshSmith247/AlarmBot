@@ -29,10 +29,15 @@ void ctl_tick(ctl_t *c, const ctl_sense_t *s, uint32_t now, int8_t *left, int8_t
     };
     fsm_step(&c->fsm, &in, now, left, right);
 
-    uint8_t flags = fsm_flags(&in);
+    if (s->batt_mv && s->batt_mv < BATT_LOW_MV)
+        c->batt_low = 1;
+    else if (!s->batt_mv || s->batt_mv > BATT_LOW_MV + BATT_HYST_MV)
+        c->batt_low = 0;
+
+    uint8_t flags = fsm_flags(&in) | (c->batt_low ? FL_LOW_BATT : 0);
     if (c->fsm.state != c->last_state || flags != c->last_flags || (int32_t)(now - c->next_report) >= 0) {
-        uint8_t p[2] = {c->fsm.state, flags};
-        c->send(MSG_STATE, p, 2);
+        uint8_t p[4] = {c->fsm.state, flags, (uint8_t)s->batt_mv, (uint8_t)(s->batt_mv >> 8)};
+        c->send(MSG_STATE, p, 4);
         c->last_state = c->fsm.state;
         c->last_flags = flags;
         c->next_report = now + 500;

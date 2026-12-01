@@ -21,6 +21,10 @@
 #define PIN_ECHO1 17
 #define PIN_IMU_SDA 20
 #define PIN_IMU_SCL 21
+/* Battery sense: an ADC pin (26-28) behind a divider, or -1 when not fitted.
+ * BATT_SCALE_X1000 is battery volts per ADC-pin volt, times 1000 (2000 for a 2:1 divider). */
+#define PIN_BATT -1
+#define BATT_SCALE_X1000 2000
 #endif
 
 #ifdef BOARD_COMMS
@@ -29,4 +33,9 @@
 #define PIN_OLED_SDA 14
 #define PIN_OLED_SCL 15
 #define PIN_BUZZER 16
+#define BUZZER_ON 1          /* level that sounds the (active) buzzer */
+#define OLED_ADDR 0x3C
+#define EYES_SERPENTINE 1    /* 8x8 panels wired in a zigzag; 0 for row-by-row */
+#define EYES_ROTATE180 0     /* 1 if the panels are mounted upside down */
+#define EYES_LEVEL 8         /* brightest channel value, 0-255; kept dim on purpose */
 #endif
