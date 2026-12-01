@@ -132,6 +132,8 @@ int main(void)
                 cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASS, WIFI_AUTH);
         }
         cyw43_arch_poll();
-        sleep_ms(1); /* idle the core; UART FIFO (32 B at 115200) lasts ~2.7 ms */
+        /* Pace the loop; the UART FIFO (32 B at 115200) lasts ~2.7 ms. A busy wait, not sleep_ms:
+         * sleep_ms waits for a timer event, and in Wokwi that wake-up was sometimes lost, freezing the loop. */
+        busy_wait_us(1000);
     }
 }

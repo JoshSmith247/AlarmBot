@@ -19,10 +19,17 @@ Needs the Pico SDK (`PICO_SDK_PATH`) and an ARM toolchain.
     cmake -S comms -B build/comms && cmake --build build/comms
     cmake -S control -B build/control && cmake --build build/control
 
+Tests (host only, no SDK needed; C code runs under the address and undefined-behaviour sanitizers):
+
+    make test        # protocol, control, comms, both boards end to end, server
+    make screens     # print the OLED screens and eye frames as text art
+
 Simulate the comms board in [Wokwi](https://docs.wokwi.com/vscode/getting-started) (VS Code extension; `wokwi.toml` and `diagram.json` are at the repo root):
 
     cmake -S comms -B build/wokwi -DWOKWI=ON && cmake --build build/wokwi
     cd server && node server.js        # then "Wokwi: Start Simulator" in VS Code
+
+Add `-DCLOUD=serial` to that first command to type commands (`ring`, `snooze`, `set 07:30 -MTWTF-`, ...) into the Wokwi serial terminal instead of polling a server. The diagram has the OLED and both eye matrices.
 
 The simulated Pico 2 W joins `Wokwi-GUEST` and polls `host.wokwi.internal:3000` (settings in `comms/config_wokwi.h`). Reaching your own machine needs the Wokwi Private Gateway, which is a paid feature; on the free plan, point `SERVER_HOST` at a server reachable from the internet. Only the comms board is simulated, so it will report the control link as down.
 

@@ -20,7 +20,7 @@ typedef struct {
     uint8_t ringing, snoozing, ctl_state, ctl_flags, flags_seen, face, beep, link_report;
     uint8_t speed, snooze_min; /* settings, kept in flash with the alarm */
     uint16_t batt_mv;
-    uint32_t next_hb, next_start, ring_start, next_beep, snooze_until;
+    uint32_t next_hb, next_start, ring_start, next_beep, snooze_until, happy_until;
 } app_t;
 
 void app_init(app_t *a, const app_io_t *io);

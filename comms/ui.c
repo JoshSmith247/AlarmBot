@@ -39,7 +39,7 @@ static void oled_init(void)
         0xD3, 0x00, /* no offset */
         0x40,       /* start line 0 */
         0x8D, 0x14, /* charge pump on */
-        0x20, 0x00, /* horizontal addressing */
+        0x20, 0x02, /* page addressing: each row of 8 pixels is placed on its own */
         0xA1, 0xC8, /* column 127 at SEG0, scan COM63 to 0: right way up */
         0xDA, 0x12, /* COM pins for 128x64 */
         0x81, 0xCF, /* contrast */
@@ -53,20 +53,28 @@ static void oled_init(void)
     memset(shown, 0xFF, sizeof shown); /* force the first frame */
 }
 
+/* Sends only the 8-pixel rows (pages) that changed. Each page is addressed on its own,
+ * so a failed write can only spoil that page, and it is retried on the next call. */
 void ui_screen(const uint8_t *fb)
 {
-    if (!oled_ok || !memcmp(fb, shown, VIEW_BYTES))
+    static uint8_t failing;
+    if (!oled_ok)
         return;
-    static const uint8_t window[] = {0x21, 0, 127, 0x22, 0, 7};
-    if (!oled_cmds(window, sizeof window))
-        return;
-    uint8_t buf[1 + 128] = {0x40}; /* control byte: data follows */
-    for (int i = 0; i < VIEW_BYTES; i += 128) {
-        memcpy(buf + 1, fb + i, 128);
-        if (i2c_write_timeout_us(OLED_I2C, OLED_ADDR, buf, sizeof buf, false, I2C_TIMEOUT_US) != (int)sizeof buf)
-            return;
+    uint8_t buf[1 + VIEW_W] = {0x40}; /* control byte: data follows */
+    for (int page = 0; page < VIEW_H / 8; page++) {
+        const uint8_t *row = fb + page * VIEW_W;
+        if (!memcmp(row, shown + page * VIEW_W, VIEW_W))
+            continue;
+        const uint8_t at[] = {(uint8_t)(0xB0 | page), 0x00, 0x10}; /* page, column 0 */
+        memcpy(buf + 1, row, VIEW_W);
+        int ok = oled_cmds(at, sizeof at) &&
+                 i2c_write_timeout_us(OLED_I2C, OLED_ADDR, buf, sizeof buf, false, I2C_TIMEOUT_US) == (int)sizeof buf;
+        if (ok)
+            memcpy(shown + page * VIEW_W, row, VIEW_W);
+        if (ok == failing)
+            printf(ok ? "oled ok again\n" : "oled write failed\n");
+        failing = !ok;
     }
-    memcpy(shown, fb, VIEW_BYTES);
 }
 
 void ui_init(void)

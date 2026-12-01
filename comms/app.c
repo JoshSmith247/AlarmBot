@@ -84,6 +84,7 @@ void app_rx(app_t *a, const proto_msg_t *m, uint32_t now)
         a->snoozing = 0;
         silence(a);
         set_face(a, FACE_HAPPY);
+        a->happy_until = now + HAPPY_MS;
         a->io.say("caught");
     }
 }
@@ -130,6 +131,6 @@ void app_tick(app_t *a, uint32_t local_s, uint32_t now)
     }
     if (a->ringing && a->ctl_state != ST_FLEEING && (int32_t)(now - a->next_start) >= 0)
         start_motion(a, now);
-    if (!a->ringing && a->face == FACE_HAPPY && a->ctl_state == ST_IDLE)
+    if (!a->ringing && a->face == FACE_HAPPY && (int32_t)(now - a->happy_until) >= 0)
         set_face(a, FACE_AWAKE);
 }
