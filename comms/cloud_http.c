@@ -5,7 +5,11 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "cloud.h"
+#ifdef WOKWI
+#include "config_wokwi.h"
+#else
 #include "config.h"
+#endif
 
 #define POLL_MS 3000
 #define TIMEOUT_MS 8000
@@ -16,6 +20,14 @@ static char rx[512], cmds[256], say[96];
 static size_t rx_len, cmds_len;
 static uint8_t busy = 1, boot = 1;
 static uint32_t started, next_poll;
+
+static void log_server(int ok, const char *why)
+{
+    static int last = -1;
+    if (ok != last)
+        printf(ok ? "server %s reachable\n" : "server %s unreachable: %s\n", SERVER_HOST, why);
+    last = ok;
+}
 
 static void done(void)
 {
@@ -29,6 +41,9 @@ static void done(void)
         }
         say[0] = 0;
         boot = 0;
+        log_server(1, "");
+    } else {
+        log_server(0, rx_len ? "bad reply" : "no reply");
     }
     busy = 0;
 }
@@ -53,7 +68,7 @@ static err_t recv_cb(void *arg, struct tcp_pcb *p, struct pbuf *b, err_t err)
 static void err_cb(void *arg, err_t err)
 {
     (void)arg;
-    (void)err;
+    log_server(0, err == ERR_RST ? "connection reset" : "connect failed");
     pcb = NULL;
     busy = 0;
 }
@@ -86,6 +101,7 @@ static void dns_cb(const char *name, const ip_addr_t *ip, void *arg)
     (void)name;
     (void)arg;
     if (!ip) {
+        log_server(0, "dns failed");
         busy = 0;
         return;
     }
@@ -102,8 +118,10 @@ static void start(void)
     err_t e = dns_gethostbyname(SERVER_HOST, &server, dns_cb, NULL);
     if (e == ERR_OK)
         connect_now();
-    else if (e != ERR_INPROGRESS)
+    else if (e != ERR_INPROGRESS) {
+        log_server(0, "dns error");
         busy = 0;
+    }
 }
 
 void cloud_init(void)
@@ -127,6 +145,7 @@ int cloud_poll(char *line, size_t n)
         memmove(cmds, nl + 1, cmds_len);
         got = 1;
     } else if (busy && now - started > TIMEOUT_MS) {
+        log_server(0, "timeout");
         if (pcb)
             tcp_abort(pcb);
         pcb = NULL;

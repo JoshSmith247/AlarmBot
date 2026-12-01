@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "author": "AlarmBot",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-pi-pico-2w", "id": "pico", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-buzzer", "id": "bz1", "top": -40, "left": 140, "attrs": { "volume": "0.1" } }
+  ],
+  "connections": [
+    [ "pico:GP16", "bz1:2", "green", [] ],
+    [ "pico:GND.5", "bz1:1", "black", [] ]
+  ],
+  "serialMonitor": { "display": "terminal" },
+  "dependencies": {}
+}

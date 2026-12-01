@@ -36,6 +36,8 @@
 #define MEMP_STATS 0
 #define LINK_STATS 0
 
+/* Default pool covers lwIP core timers only; SNTP (and DNS retries) need extra. */
+#define MEMP_NUM_SYS_TIMEOUT (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 4)
 #define SNTP_SERVER_DNS 1
 #define SNTP_MAX_SERVERS 1
 #define SNTP_SET_SYSTEM_TIME(sec) ntp_set(sec)

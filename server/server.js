@@ -8,7 +8,7 @@ const files = new Map(
     readdirSync(new URL("./public/", import.meta.url)).map((f) => [f === "index.html" ? "/" : "/" + f, [readFileSync(new URL("./public/" + f, import.meta.url)), TYPES[f.split(".").pop()]]]),
 );
 
-const state = { alarm: "07:30", enabled: false, ringing: false, events: [], seen: 0, ...(existsSync(FILE) && JSON.parse(readFileSync(FILE))) };
+const state = { alarm: "07:30", enabled: false, ringing: false, motion: null, events: [], seen: 0, ...(existsSync(FILE) && JSON.parse(readFileSync(FILE))) };
 let queue = [];
 
 const save = () => writeFileSync(FILE, JSON.stringify(state));
@@ -51,12 +51,16 @@ const server = createServer(async (req, res) => {
         if (url.searchParams.get("boot") === "1") {
             queue = queue.filter((c) => !c.startsWith("set") && c !== "off");
             queue.unshift(state.enabled ? `set ${state.alarm}` : "off");
+            state.ringing = false; // the bot restarted, so it is not ringing
+            state.motion = null; // unknown until the bot reports it
         }
         for (const e of (url.searchParams.get("say") || "").split(",").filter(Boolean)) {
             const text = e.replaceAll("_", " ");
             state.events.push({ t: stamp(), text });
             if (text === "ringing") state.ringing = true;
-            if (text === "stopped" || text === "caught") state.ringing = false;
+            if (text === "stopped" || text === "caught" || text === "timeout") state.ringing = false;
+            if (text === "motion board ok") state.motion = true;
+            if (text === "motion board lost") state.motion = false;
         }
         state.events = state.events.slice(-20);
         state.seen = Date.now();
@@ -65,7 +69,10 @@ const server = createServer(async (req, res) => {
         queue = [];
         return send(200, out);
     }
-    if (url.pathname === "/api/state") return send(200, JSON.stringify({ ...state, online: Date.now() - state.seen < 10000 }), "application/json");
+    if (url.pathname === "/api/state") {
+        const online = Date.now() - state.seen < 10000;
+        return send(200, JSON.stringify({ ...state, online, ringing: online && state.ringing, motion: online ? state.motion : null }), "application/json");
+    }
     if (url.pathname === "/api/cmd" && req.method === "POST")
         return command(await body(req)) ? send(200, "ok\n") : send(400, "unknown command\n");
     send(404, "not found\n");

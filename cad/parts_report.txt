@@ -4,7 +4,7 @@ chassis       servo_bracket_L        13.0 x   40.0 x   24.0 mm     3.10 cm3  non
 chassis       edge_bracket_R         18.0 x   44.0 x    2.4 mm     1.80 cm3  non-manifold: 0
 chassis       edge_bracket_L         18.0 x   44.0 x    2.4 mm     1.80 cm3  non-manifold: 0
 chassis       caster_skid            30.0 x   30.0 x   15.0 mm     6.20 cm3  non-manifold: 0
-enclosure     face_panel            180.0 x    3.0 x  125.0 mm    29.36 cm3  non-manifold: 0
+enclosure     face_panel            180.0 x    3.0 x  125.0 mm    29.10 cm3  non-manifold: 0
 enclosure     back_panel            180.0 x    3.0 x  125.0 mm    66.85 cm3  non-manifold: 0
 enclosure     side_wall_R             9.0 x  144.0 x  125.0 mm    59.27 cm3  non-manifold: 0
 enclosure     side_wall_L             9.0 x  144.0 x  125.0 mm    59.27 cm3  non-manifold: 0

@@ -22,19 +22,25 @@
 <button onclick="send('stop')">Stop</button>
 <ul id="events"></ul>
 <script>
+  const statusEl = document.getElementById("status"), eventsEl = document.getElementById("events");
   const key = localStorage.key_ || (localStorage.key_ = prompt("Key") || "");
-  const api = (path, opt) => fetch(path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key), opt);
+  async function api(path, opt) {
+    const r = await fetch(path + (path.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key), opt);
+    if (r.status === 401) { localStorage.removeItem("key_"); location.reload(); throw new Error("bad key"); }
+    return r;
+  }
   async function send(cmd) {
-    const r = await api("/api/cmd", { method: "POST", body: cmd });
-    if (r.status === 401) { localStorage.removeItem("key_"); location.reload(); }
+    await api("/api/cmd", { method: "POST", body: cmd });
     refresh();
   }
   async function refresh() {
-    const s = await (await api("/api/state")).json();
-    status.textContent = `${s.enabled ? "Alarm " + s.alarm : "Alarm off"} · bot ${s.online ? "online" : "offline"}${s.ringing ? " · RINGING" : ""}`;
-    events.innerHTML = s.events.slice().reverse().map((e) => `<li>${e.t.slice(11, 19)} ${e.text}</li>`).join("");
+    let s;
+    try { s = await (await api("/api/state")).json(); } catch { statusEl.textContent = "server unreachable"; return; }
+    const motion = s.motion === false ? " · MOTION BOARD NOT RESPONDING" : "";
+    statusEl.textContent = `${s.enabled ? "Alarm " + s.alarm : "Alarm off"} · bot ${s.online ? "online" : "offline"}${motion}${s.ringing ? " · RINGING" : ""}`;
+    eventsEl.innerHTML = s.events.slice().reverse().map((e) => `<li>${e.t.slice(11, 19)} ${e.text}</li>`).join("");
   }
   refresh();
-  setInterval(refresh, 3000);
+  setInterval(refresh, 3000); // every 3 seconds
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 </script>

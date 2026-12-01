@@ -16,7 +16,7 @@ typedef struct {
     app_io_t io;
     sched_t sched;
     link_t link;
-    uint8_t ringing, ctl_state, face, beep;
+    uint8_t ringing, ctl_state, face, beep, link_report;
     uint32_t next_hb, next_start, ring_start, next_beep;
 } app_t;
 

@@ -15,6 +15,8 @@ static void set_face(app_t *a, uint8_t f)
 
 void app_set_alarm(app_t *a, uint16_t minute, int enabled)
 {
+    if (minute != a->sched.minute)
+        a->sched.last_day = 0; /* a new time can still fire today */
     a->sched.minute = minute;
     a->sched.enabled = enabled;
 }
@@ -54,8 +56,25 @@ void app_rx(app_t *a, const proto_msg_t *m, uint32_t now)
     }
 }
 
+enum { LINK_UNKNOWN, LINK_UP, LINK_DOWN };
+
+/* Tells the server when the control board starts or stops answering. Before the
+ * first heartbeat it waits one timeout after boot before calling the link down. */
+static void report_link(app_t *a, uint32_t now)
+{
+    if (link_alive(&a->link, now)) {
+        if (a->link_report != LINK_UP)
+            a->io.say("motion board ok");
+        a->link_report = LINK_UP;
+    } else if (a->link_report != LINK_DOWN && (a->link.seen || now >= LINK_TIMEOUT_MS)) {
+        a->io.say("motion board lost");
+        a->link_report = LINK_DOWN;
+    }
+}
+
 void app_tick(app_t *a, uint32_t local_s, uint32_t now)
 {
+    report_link(a, now);
     if ((int32_t)(now - a->next_hb) >= 0) {
         a->io.send(MSG_HEARTBEAT, 0, 0);
         a->next_hb = now + HEARTBEAT_MS;
