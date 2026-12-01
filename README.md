@@ -29,6 +29,8 @@ Simulate the comms board in [Wokwi](https://docs.wokwi.com/vscode/getting-starte
     cmake -S comms -B build/wokwi -DWOKWI=ON && cmake --build build/wokwi
     cd server && node server.js        # then "Wokwi: Start Simulator" in VS Code
 
+Simulator tests (needs `WOKWI_CLI_TOKEN` and the `-DCLOUD=serial` build below): `python3 tests/sim/run.py`. They boot the board, check Wi-Fi, NTP and the link report, ring and stop with the buzzer pin checked, snooze, reject bad input, screenshot the OLED, and decode the eye panels' data signal (Wokwi's screenshots do not show those panels). The simulation runs at about a tenth of real time and the free plan stops a run after 5 real minutes, so anything slower than ~30 simulated seconds is left to `make test`. In Wokwi builds the console is UART0 (GP0/GP1) instead of USB, the eyes run at full brightness, and the alarm is not written to flash (erasing flash stalls the simulator).
+
 Add `-DCLOUD=serial` to that first command to type commands (`ring`, `snooze`, `set 07:30 -MTWTF-`, ...) into the Wokwi serial terminal instead of polling a server. The diagram has the OLED and both eye matrices.
 
 The simulated Pico 2 W joins `Wokwi-GUEST` and polls `host.wokwi.internal:3000` (settings in `comms/config_wokwi.h`). Reaching your own machine needs the Wokwi Private Gateway, which is a paid feature; on the free plan, point `SERVER_HOST` at a server reachable from the internet. Only the comms board is simulated, so it will report the control link as down.

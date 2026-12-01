@@ -41,6 +41,13 @@ static void write_page(void *page)
 
 void store_save(const store_t *s)
 {
+#ifdef WOKWI
+    /* Erasing flash stalls the Wokwi simulation, so the simulator build only reports it.
+     * Saving is checked on hardware: change the alarm, power-cycle, look for "saved alarm". */
+    printf("alarm save skipped in simulator\n");
+    (void)s;
+    return;
+#endif
     static uint8_t page[FLASH_PAGE_SIZE];
     rec_t r;
     memset(&r, 0, sizeof r);

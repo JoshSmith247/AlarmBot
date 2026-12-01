@@ -5,6 +5,7 @@
 #include "pico/cyw43_arch.h"
 #include "pico/stdlib.h"
 #include "cloud.h"
+#include "logq.h"
 #ifdef WOKWI
 #include "config_wokwi.h"
 #else
@@ -25,7 +26,7 @@ static void log_server(int ok, const char *why)
 {
     static int last = -1;
     if (ok != last)
-        printf(ok ? "server %s reachable\n" : "server %s unreachable: %s\n", SERVER_HOST, why);
+        logq(ok ? "server %s reachable\n" : "server %s unreachable: %s\n", SERVER_HOST, why);
     last = ok;
 }
 

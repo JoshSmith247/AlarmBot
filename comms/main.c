@@ -6,6 +6,7 @@
 #include "app.h"
 #include "cloud.h"
 #include "cmd.h"
+#include "logq.h"
 #ifdef WOKWI
 #include "config_wokwi.h"
 #else
@@ -25,19 +26,23 @@
 
 static uint32_t clock_s, clock_at_ms;
 
+/* Called by SNTP in the background interrupt, with the lwIP lock held. */
 void ntp_set(uint32_t sec)
 {
     clock_s = sec;
     clock_at_ms = to_ms_since_boot(get_absolute_time());
     uint32_t t = sec + tz_offset(sec, TZ_OFFSET_S, TZ_DST);
-    printf("ntp sync, local %02lu:%02lu:%02lu\n", (unsigned long)(t / 3600 % 24), (unsigned long)(t / 60 % 60), (unsigned long)(t % 60));
+    logq("ntp sync, local %02lu:%02lu:%02lu\n", (unsigned long)(t / 3600 % 24), (unsigned long)(t / 60 % 60), (unsigned long)(t % 60));
 }
 
 static uint32_t local_now(uint32_t now)
 {
-    if (!clock_s)
+    cyw43_arch_lwip_begin(); /* ntp_set may be updating the pair */
+    uint32_t s = clock_s, at = clock_at_ms;
+    cyw43_arch_lwip_end();
+    if (!s)
         return 0;
-    uint32_t utc = clock_s + (now - clock_at_ms) / 1000;
+    uint32_t utc = s + (now - at) / 1000;
     return utc + tz_offset(utc, TZ_OFFSET_S, TZ_DST);
 }
 
@@ -63,7 +68,8 @@ int main(void)
 
     app_t app;
     app_init(&app, &(app_io_t){send, ui_buzzer, ui_face, say});
-    store_t saved = {0};
+    /* What flash holds; without a valid record, the defaults, so only real changes are written. */
+    store_t saved = {app.sched.minute, app.sched.days, app.sched.enabled, app.speed, app.snooze_min};
     if (store_load(&saved)) {
         app_set_alarm(&app, saved.minute, saved.days, saved.enabled);
         app.speed = saved.speed;
@@ -132,6 +138,7 @@ int main(void)
                 cyw43_arch_wifi_connect_async(WIFI_SSID, WIFI_PASS, WIFI_AUTH);
         }
         cyw43_arch_poll();
+        logq_flush();
         /* Pace the loop; the UART FIFO (32 B at 115200) lasts ~2.7 ms. A busy wait, not sleep_ms:
          * sleep_ms waits for a timer event, and in Wokwi that wake-up was sometimes lost, freezing the loop. */
         busy_wait_us(1000);

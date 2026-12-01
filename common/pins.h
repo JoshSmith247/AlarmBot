@@ -35,7 +35,13 @@
 #define PIN_BUZZER 16
 #define BUZZER_ON 1          /* level that sounds the (active) buzzer */
 #define OLED_ADDR 0x3C
+#ifndef EYES_SERPENTINE
 #define EYES_SERPENTINE 1    /* 8x8 panels wired in a zigzag; 0 for row-by-row */
+#endif
+#ifndef EYES_ROTATE180
 #define EYES_ROTATE180 0     /* 1 if the panels are mounted upside down */
+#endif
+#ifndef EYES_LEVEL
 #define EYES_LEVEL 8         /* brightest channel value, 0-255; kept dim on purpose */
+#endif
 #endif

@@ -3,26 +3,142 @@
   "author": "AlarmBot",
   "editor": "wokwi",
   "parts": [
-    { "type": "board-pi-pico-2w", "id": "pico", "top": 0, "left": 0, "attrs": {} },
-    { "type": "wokwi-buzzer", "id": "bz1", "top": -40, "left": 140, "attrs": { "volume": "0.1" } },
-    { "type": "board-ssd1306", "id": "oled1", "top": 60, "left": 150, "attrs": { "i2cAddress": "0x3c" } },
-    { "type": "wokwi-neopixel-matrix", "id": "eyeL", "top": -200, "left": -180, "attrs": { "rows": "8", "cols": "8", "layout": "serpentine" } },
-    { "type": "wokwi-neopixel-matrix", "id": "eyeR", "top": -200, "left": 20, "attrs": { "rows": "8", "cols": "8", "layout": "serpentine" } }
+    {
+      "type": "board-pi-pico-2w",
+      "id": "pico",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": -40,
+      "left": 140,
+      "attrs": {
+        "volume": "0.1"
+      }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled1",
+      "top": 60,
+      "left": 150,
+      "attrs": {
+        "i2cAddress": "0x3c"
+      }
+    },
+    {
+      "type": "wokwi-neopixel-matrix",
+      "id": "eyeL",
+      "top": -200,
+      "left": -180,
+      "attrs": {
+        "rows": "8",
+        "cols": "8",
+        "layout": "serpentine"
+      }
+    },
+    {
+      "type": "wokwi-neopixel-matrix",
+      "id": "eyeR",
+      "top": -200,
+      "left": 20,
+      "attrs": {
+        "rows": "8",
+        "cols": "8",
+        "layout": "serpentine"
+      }
+    }
   ],
   "connections": [
-    [ "pico:GP16", "bz1:2", "green", [] ],
-    [ "pico:GND.5", "bz1:1", "black", [] ],
-    [ "pico:GP14", "oled1:SDA", "blue", [] ],
-    [ "pico:GP15", "oled1:SCL", "purple", [] ],
-    [ "pico:3V3", "oled1:VCC", "red", [] ],
-    [ "pico:GND.4", "oled1:GND", "black", [] ],
-    [ "pico:GP2", "eyeL:DIN", "orange", [] ],
-    [ "pico:VBUS", "eyeL:VCC", "red", [] ],
-    [ "pico:GND.1", "eyeL:GND", "black", [] ],
-    [ "pico:GP3", "eyeR:DIN", "orange", [] ],
-    [ "pico:VBUS", "eyeR:VCC", "red", [] ],
-    [ "pico:GND.2", "eyeR:GND", "black", [] ]
+    [
+      "pico:GP16",
+      "bz1:2",
+      "green",
+      []
+    ],
+    [
+      "pico:GND.5",
+      "bz1:1",
+      "black",
+      []
+    ],
+    [
+      "pico:GP14",
+      "oled1:SDA",
+      "blue",
+      []
+    ],
+    [
+      "pico:GP15",
+      "oled1:SCL",
+      "purple",
+      []
+    ],
+    [
+      "pico:3V3",
+      "oled1:VCC",
+      "red",
+      []
+    ],
+    [
+      "pico:GND.4",
+      "oled1:GND",
+      "black",
+      []
+    ],
+    [
+      "pico:GP2",
+      "eyeL:DIN",
+      "orange",
+      []
+    ],
+    [
+      "pico:VBUS",
+      "eyeL:VCC",
+      "red",
+      []
+    ],
+    [
+      "pico:GND.1",
+      "eyeL:GND",
+      "black",
+      []
+    ],
+    [
+      "pico:GP3",
+      "eyeR:DIN",
+      "orange",
+      []
+    ],
+    [
+      "pico:VBUS",
+      "eyeR:VCC",
+      "red",
+      []
+    ],
+    [
+      "pico:GND.2",
+      "eyeR:GND",
+      "black",
+      []
+    ],
+    [
+      "pico:GP0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "pico:GP1",
+      "$serialMonitor:TX",
+      "",
+      []
+    ]
   ],
-  "serialMonitor": { "display": "terminal" },
+  "serialMonitor": {
+    "display": "terminal"
+  },
   "dependencies": {}
 }

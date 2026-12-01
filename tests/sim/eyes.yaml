@@ -1,0 +1,9 @@
+# Run with a logic analyzer on GP2/GP3 (run.py adds it); the frames are decoded afterwards.
+name: eyes
+version: 1
+steps:
+  - wait-serial: 'pub: motion board lost'
+  - delay: 2000ms          # includes the 4 s blink
+  - write-serial: "ring\n"
+  - wait-serial: 'pub: ringing'
+  - delay: 1000ms

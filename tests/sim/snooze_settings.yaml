@@ -1,0 +1,26 @@
+# Snooze silences the alarm; weekday alarm shows on the OLED; bad input is rejected.
+# (The re-ring after snoozemin needs a simulated minute, too long for Wokwi's free plan;
+# the host tests cover that timing.)
+name: snooze and settings
+version: 1
+steps:
+  - wait-serial: 'pub: motion board lost'
+  - write-serial: "bogus\n"
+  - wait-serial: 'pub: bad command'
+  - write-serial: "snooze\n"
+  - wait-serial: 'pub: not ringing'
+
+  - write-serial: "ring\n"
+  - wait-serial: 'pub: ringing'
+  - write-serial: "snooze\n"
+  - wait-serial: 'pub: snoozed'
+  - delay: 300ms
+  - expect-pin: { part-id: pico, pin: GP16, value: 0 }   # quiet while snoozed
+  - take-screenshot: { part-id: oled1, save-to: ../../build/sim/snooze_oled.png }
+  - write-serial: "stop\n"
+  - wait-serial: 'pub: stopped'
+
+  - write-serial: "set 07:30 -MTWTF-\n"
+  - wait-serial: 'pub: alarm set'
+  - delay: 500ms
+  - take-screenshot: { part-id: oled1, save-to: ../../build/sim/weekday_oled.png }
