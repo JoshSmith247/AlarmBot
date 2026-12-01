@@ -1,4 +1,4 @@
-# Host tests: the plain-C logic of both boards, the framing, and the server.
+# Host tests: the plain-C logic of both cores, the message framing, and the server.
 #   make test        everything
 #   make screens     print the OLED screens and eye frames as text art
 CC ?= cc

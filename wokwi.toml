@@ -1,4 +1,4 @@
 [wokwi]
 version = 1
-firmware = 'build/wokwi/comms.uf2'
-elf = 'build/wokwi/comms.elf'
+firmware = 'build/wokwi/alarmbot.uf2'
+elf = 'build/wokwi/alarmbot.elf'

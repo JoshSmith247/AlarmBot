@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Simulator tests for the comms board (Wokwi CLI).
+"""Simulator tests for the bot (Wokwi CLI).
 
 Needs WOKWI_CLI_TOKEN in the environment and the serial-command Wokwi build:
     cmake -S comms -B build/wokwi -DWOKWI=ON -DCLOUD=serial && cmake --build build/wokwi
@@ -37,11 +37,12 @@ def scenario(name, yaml, sim_timeout_ms, extra=()):
 
 
 def eyes():
-    """The neopixel panels do not show in Wokwi screenshots, so record GP2/GP3 and decode the frames."""
+    """The neopixel panels do not show in Wokwi screenshots, so record GP6 and decode the frames.
+    Both panels are chained on GP6: each frame is the left eye's 64 pixels, then the right eye's."""
     print("\neye panels (decoded from the data pins)")
     d = json.load(open(os.path.join(ROOT, "diagram.json")))
     d["parts"].append({"type": "wokwi-logic-analyzer", "id": "logic1", "top": 250, "left": 0, "attrs": {}})
-    d["connections"] += [["pico:GP2", "logic1:D0", "", []], ["pico:GP3", "logic1:D1", "", []], ["pico:GND.6", "logic1:GND", "", []]]
+    d["connections"] += [["pico:GP6", "logic1:D0", "", []], ["pico:GND.6", "logic1:GND", "", []]]
     diag = os.path.join(OUT, "diagram_logic.json")
     json.dump(d, open(diag, "w"))
     vcd = os.path.join(OUT, "eyes.vcd")
@@ -53,11 +54,12 @@ def eyes():
     awake = ["..####..", ".######.", "########", "###..###", "###..###", "########", ".######.", "..####.."]
     blink = ["........", "........", "........", "........", "########", ".######.", "........", "........"]
     angry = ["#.......", "###.....", "#####...", "#######.", "###..###", "###..###", ".######.", "..####.."]
-    for sig, mirror in (("D0", False), ("D1", True)):
-        frames, highs = ws2812.frames(vcd, sig)
-        good = [f for f in frames if len(f) == 1536]
-        check(f"{sig}: whole 64-pixel frames sent", len(good) >= 3, f"{len(good)} frames")
-        check(f"{sig}: WS2812 pulse widths", all(250 <= h <= 950 for h in highs[5:-1]), "pulse outside 0.25-0.95 us")
+    frames, highs = ws2812.frames(vcd, "D0")
+    whole = [f for f in frames if len(f) == 2 * 1536]
+    check("GP6: whole 128-pixel frames sent", len(whole) >= 3, f"{len(whole)} frames")
+    check("GP6: WS2812 pulse widths", all(250 <= h <= 950 for h in highs[5:-1]), "pulse outside 0.25-0.95 us")
+    for sig, half, mirror in (("left eye", 0, False), ("right eye", 1, True)):
+        good = [f[half * 1536:(half + 1) * 1536] for f in whole]
         shapes = [ws2812.shape(f, serpentine=True) for f in good]
         want = lambda rows: [r[::-1] for r in rows] if mirror else rows  # noqa: E731
         check(f"{sig}: awake or blinking face before the alarm", shapes[0] in (want(awake), want(blink)), "\n".join(shapes[0]))

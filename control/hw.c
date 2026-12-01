@@ -2,9 +2,9 @@
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
-#include "hardware/i2c.h"
 #include "hardware/pwm.h"
 #include "pico/stdlib.h"
+#include "bus.h"
 #include "hw.h"
 #include "pins.h"
 
@@ -35,11 +35,17 @@ static void out_pin(uint pin)
     gpio_set_dir(pin, GPIO_OUT);
 }
 
-static int imu_reg(uint8_t addr, uint8_t reg, uint8_t *v)
+/* Write reg, then read n bytes, as one locked transaction on the shared bus. */
+static int imu_read(uint8_t addr, uint8_t reg, uint8_t *v, size_t n)
 {
-    return i2c_write_blocking(i2c0, addr, &reg, 1, true) == 1 && i2c_read_blocking(i2c0, addr, v, 1, false) == 1;
+    bus_lock();
+    int ok = i2c_write_timeout_us(BUS_I2C, addr, &reg, 1, true, BUS_TIMEOUT_US) == 1 &&
+             i2c_read_timeout_us(BUS_I2C, addr, v, n, false, BUS_TIMEOUT_US) == (int)n;
+    bus_unlock();
+    return ok;
 }
 
+/* The bus itself is set up by bus_init() before this runs. */
 void hw_init(void)
 {
     servo_init(PIN_SERVO_L);
@@ -48,21 +54,16 @@ void hw_init(void)
 
     in_pin(PIN_EDGE_L);
     in_pin(PIN_EDGE_R);
-    out_pin(PIN_TRIG0);
-    out_pin(PIN_TRIG1);
-    in_pin(PIN_ECHO0);
-    in_pin(PIN_ECHO1);
+    out_pin(PIN_TRIG);
+    in_pin(PIN_ECHO);
 
-    i2c_init(i2c0, 400000);
-    gpio_set_function(PIN_IMU_SDA, GPIO_FUNC_I2C);
-    gpio_set_function(PIN_IMU_SCL, GPIO_FUNC_I2C);
-    gpio_pull_up(PIN_IMU_SDA);
-    gpio_pull_up(PIN_IMU_SCL);
     for (uint8_t a = 0x6A; a <= 0x6B && !imu_addr; a++) {
         uint8_t who;
-        if (imu_reg(a, IMU_WHO, &who) && who) {
+        if (imu_read(a, IMU_WHO, &who, 1) && who) {
             uint8_t cfg[2] = {IMU_CTRL1_XL, 0x40};
-            i2c_write_blocking(i2c0, a, cfg, 2, false);
+            bus_lock();
+            i2c_write_timeout_us(BUS_I2C, a, cfg, 2, false, BUS_TIMEOUT_US);
+            bus_unlock();
             imu_addr = a;
         }
     }
@@ -85,17 +86,17 @@ void hw_motors(int8_t left, int8_t right)
     servo_us(PIN_SERVO_R, right, MOTOR_SIGN_R);
 }
 
-static uint16_t sonar_cm(uint trig, uint echo)
+static uint16_t sonar_cm(void)
 {
-    gpio_put(trig, 1);
+    gpio_put(PIN_TRIG, 1);
     sleep_us(10);
-    gpio_put(trig, 0);
+    gpio_put(PIN_TRIG, 0);
     uint64_t t = time_us_64();
-    while (!gpio_get(echo))
+    while (!gpio_get(PIN_ECHO))
         if (time_us_64() - t > 2000)
             return SONAR_NONE;
     t = time_us_64();
-    while (gpio_get(echo))
+    while (gpio_get(PIN_ECHO))
         if (time_us_64() - t > 12000)
             return SONAR_NONE;
     return (time_us_64() - t) / 58;
@@ -127,16 +128,15 @@ void hw_sense(ctl_sense_t *s, int sonar)
     s->edge_l = gpio_get(PIN_EDGE_L) == EDGE_ACTIVE;
     s->edge_r = gpio_get(PIN_EDGE_R) == EDGE_ACTIVE;
 
-    if (!sonar) {
-        s->dist_cm[0] = s->dist_cm[1] = SONAR_NONE;
-    } else if (turn++ % 3 == 0) {
-        static uint8_t which;
-        s->dist_cm[which] = which ? sonar_cm(PIN_TRIG1, PIN_ECHO1) : sonar_cm(PIN_TRIG0, PIN_ECHO0);
-        which ^= 1;
-    }
+    /* One sonar, pinged every third 20 ms tick: the HC-SR04 wants 60 ms between pings. */
+    s->dist_cm[1] = SONAR_NONE;
+    if (!sonar)
+        s->dist_cm[0] = SONAR_NONE;
+    else if (turn++ % 3 == 0)
+        s->dist_cm[0] = sonar_cm();
 
-    uint8_t b[6], reg = IMU_OUTX_XL;
-    if (imu_addr && i2c_write_blocking(i2c0, imu_addr, &reg, 1, true) == 1 && i2c_read_blocking(i2c0, imu_addr, b, 6, false) == 6) {
+    uint8_t b[6];
+    if (imu_addr && imu_read(imu_addr, IMU_OUTX_XL, b, 6)) {
         for (int i = 0; i < 3; i++)
             s->acc[i] = (int16_t)(b[2 * i] | b[2 * i + 1] << 8);
     }

@@ -1,37 +1,38 @@
 #include <stdio.h>
 #include <string.h>
-#include "hardware/i2c.h"
 #include "hardware/pio.h"
 #include "pico/stdlib.h"
+#include "bus.h"
 #include "eyes.h"
 #include "pins.h"
 #include "ui.h"
 #include "view.h"
 #include "ws2812.pio.h"
 
-#define OLED_I2C i2c1 /* GP14/15 */
-#define I2C_TIMEOUT_US 20000
-
 static PIO pio = pio0;
-static uint sm_l, sm_r;
+static uint sm;
 static uint8_t face, oled_ok;
 static uint32_t last_frame = 0xFFFFFFFF;
 static uint8_t shown[VIEW_BYTES];
+
+/* One locked write on the bus the IMU shares. */
+static int oled_write(const uint8_t *buf, size_t n)
+{
+    bus_lock();
+    int ok = i2c_write_timeout_us(BUS_I2C, OLED_ADDR, buf, n, false, BUS_TIMEOUT_US) == (int)n;
+    bus_unlock();
+    return ok;
+}
 
 static int oled_cmds(const uint8_t *c, size_t n)
 {
     uint8_t buf[32] = {0x00}; /* control byte: commands follow */
     memcpy(buf + 1, c, n);
-    return i2c_write_timeout_us(OLED_I2C, OLED_ADDR, buf, n + 1, false, I2C_TIMEOUT_US) == (int)(n + 1);
+    return oled_write(buf, n + 1);
 }
 
 static void oled_init(void)
 {
-    i2c_init(OLED_I2C, 400000);
-    gpio_set_function(PIN_OLED_SDA, GPIO_FUNC_I2C);
-    gpio_set_function(PIN_OLED_SCL, GPIO_FUNC_I2C);
-    gpio_pull_up(PIN_OLED_SDA);
-    gpio_pull_up(PIN_OLED_SCL);
     static const uint8_t init[] = {
         0xAE,       /* display off */
         0xD5, 0x80, /* clock divide */
@@ -67,8 +68,7 @@ void ui_screen(const uint8_t *fb)
             continue;
         const uint8_t at[] = {(uint8_t)(0xB0 | page), 0x00, 0x10}; /* page, column 0 */
         memcpy(buf + 1, row, VIEW_W);
-        int ok = oled_cmds(at, sizeof at) &&
-                 i2c_write_timeout_us(OLED_I2C, OLED_ADDR, buf, sizeof buf, false, I2C_TIMEOUT_US) == (int)sizeof buf;
+        int ok = oled_cmds(at, sizeof at) && oled_write(buf, sizeof buf);
         if (ok)
             memcpy(shown + page * VIEW_W, row, VIEW_W);
         if (ok == failing)
@@ -84,10 +84,8 @@ void ui_init(void)
     gpio_put(PIN_BUZZER, !BUZZER_ON);
 
     uint offset = pio_add_program(pio, &ws2812_program);
-    sm_l = pio_claim_unused_sm(pio, true);
-    sm_r = pio_claim_unused_sm(pio, true);
-    ws2812_program_init(pio, sm_l, offset, PIN_EYES_L, 800000);
-    ws2812_program_init(pio, sm_r, offset, PIN_EYES_R, 800000);
+    sm = pio_claim_unused_sm(pio, true);
+    ws2812_program_init(pio, sm, offset, PIN_EYES, 800000);
 
     oled_init();
 }
@@ -111,9 +109,10 @@ void ui_tick(uint32_t now)
     if (frame == last_frame)
         return;
     last_frame = frame;
-    /* both state machines shift out together: about 2 ms for 64 pixels */
-    for (int i = 0; i < EYE_PIXELS; i++) {
-        pio_sm_put_blocking(pio, sm_l, l[i] << 8);
-        pio_sm_put_blocking(pio, sm_r, r[i] << 8);
-    }
+    /* Both panels are chained on one data line: about 4 ms for 128 pixels. */
+    const uint32_t *first = EYES_LEFT_FIRST ? l : r, *second = EYES_LEFT_FIRST ? r : l;
+    for (int i = 0; i < EYE_PIXELS; i++)
+        pio_sm_put_blocking(pio, sm, first[i] << 8);
+    for (int i = 0; i < EYE_PIXELS; i++)
+        pio_sm_put_blocking(pio, sm, second[i] << 8);
 }

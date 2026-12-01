@@ -4,22 +4,22 @@ version: 1
 steps:
   - wait-serial: 'oled ok'
   - wait-serial: 'wifi up'
-  - wait-serial: 'pub: motion board lost'   # only the comms board is simulated
+  - wait-serial: 'pub: motion board ok'   # the motion core answering
   - wait-serial: 'ntp sync'
   - delay: 1000ms
   - take-screenshot: { part-id: oled1, save-to: ../../build/sim/boot_oled.png }
   - take-screenshot: { part-id: eyeL, save-to: ../../build/sim/boot_eyeL.png }
   - take-screenshot: { part-id: eyeR, save-to: ../../build/sim/boot_eyeR.png }
-  - expect-pin: { part-id: pico, pin: GP16, value: 0 }
+  - expect-pin: { part-id: pico, pin: GP10, value: 0 }
 
   - write-serial: "ring\n"
   - wait-serial: 'pub: ringing'
   - delay: 150ms
-  - expect-pin: { part-id: pico, pin: GP16, value: 1 }   # beep on
+  - expect-pin: { part-id: pico, pin: GP10, value: 1 }   # beep on
   - delay: 400ms
-  - expect-pin: { part-id: pico, pin: GP16, value: 0 }   # beep off
+  - expect-pin: { part-id: pico, pin: GP10, value: 0 }   # beep off
   - delay: 400ms
-  - expect-pin: { part-id: pico, pin: GP16, value: 1 }   # and on again
+  - expect-pin: { part-id: pico, pin: GP10, value: 1 }   # and on again
   - take-screenshot: { part-id: oled1, save-to: ../../build/sim/ring_oled.png }
   - take-screenshot: { part-id: eyeL, save-to: ../../build/sim/ring_eyeL.png }
   - take-screenshot: { part-id: eyeR, save-to: ../../build/sim/ring_eyeR.png }
@@ -27,4 +27,4 @@ steps:
   - write-serial: "stop\n"
   - wait-serial: 'pub: stopped'
   - delay: 300ms
-  - expect-pin: { part-id: pico, pin: GP16, value: 0 }
+  - expect-pin: { part-id: pico, pin: GP10, value: 0 }

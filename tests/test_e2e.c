@@ -1,5 +1,6 @@
-/* Both boards' logic together: comms (app/cmd/sched) and control (ctl/fsm/lift) talking
- * through the real UART framing, in 20 ms ticks, with fake sensors and a cuttable wire. */
+/* The whole bot's logic together: the alarm side (app/cmd/sched, core 0) and motion control
+ * (ctl/fsm/lift, core 1) exchanging the real protocol frames, in 20 ms ticks, with fake sensors.
+ * Cutting the "wire" stands in for one core hanging. */
 #include <string.h>
 #include "check.h"
 #include "cmd.h"
@@ -119,9 +120,9 @@ static void wake_flee_catch(void)
     CHECK(left == 70 && right == 70);
 
     /* obstacle */
-    sense.dist_cm[1] = 12;
+    sense.dist_cm[0] = 12;
     run_ms(40);
-    sense.dist_cm[1] = SONAR_NONE;
+    sense.dist_cm[0] = SONAR_NONE;
     CHECK(left < 0 && right < 0);
     run_ms(1000);
 

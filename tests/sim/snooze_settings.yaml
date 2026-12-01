@@ -4,7 +4,7 @@
 name: snooze and settings
 version: 1
 steps:
-  - wait-serial: 'pub: motion board lost'
+  - wait-serial: 'pub: motion board ok'
   - write-serial: "bogus\n"
   - wait-serial: 'pub: bad command'
   - write-serial: "snooze\n"
@@ -15,7 +15,7 @@ steps:
   - write-serial: "snooze\n"
   - wait-serial: 'pub: snoozed'
   - delay: 300ms
-  - expect-pin: { part-id: pico, pin: GP16, value: 0 }   # quiet while snoozed
+  - expect-pin: { part-id: pico, pin: GP10, value: 0 }   # quiet while snoozed
   - take-screenshot: { part-id: oled1, save-to: ../../build/sim/snooze_oled.png }
   - write-serial: "stop\n"
   - wait-serial: 'pub: stopped'
