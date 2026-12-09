@@ -40,10 +40,13 @@ static void fsm_avoids_edges_and_obstacles(void)
     uint32_t t = 0;
     fsm_init(&f);
     fsm_start(&f, 60);
-    fsm_in_t edge_l = ok, edge_r = ok, wall = ok;
+    fsm_in_t edge_l = ok, edge_r = ok, wall = ok, wall_r = ok, both = ok;
     edge_l.edge_l = 1;
     edge_r.edge_r = 1;
-    wall.obstacle = 1;
+    wall.obstacle_l = 1;
+    wall_r.obstacle_r = 1;
+    both.edge_l = 1;
+    both.obstacle_r = 1;
 
     step_for(&f, &edge_l, &t, 20, &l, &r);
     CHECK(l == -60 && r == -60); /* back off */
@@ -55,6 +58,24 @@ static void fsm_avoids_edges_and_obstacles(void)
     step_for(&f, &edge_r, &t, 20, &l, &r);
     step_for(&f, &ok, &t, 400, &l, &r);
     CHECK(l == -60 && r == 60); /* right edge: turn left */
+    step_for(&f, &ok, &t, 500, &l, &r);
+
+    step_for(&f, &wall_r, &t, 20, &l, &r);
+    CHECK(l == -60 && r == -60);
+    step_for(&f, &ok, &t, 400, &l, &r);
+    CHECK(l == -60 && r == 60); /* obstacle on the right: turn left */
+    step_for(&f, &ok, &t, 500, &l, &r);
+
+    step_for(&f, &both, &t, 20, &l, &r);
+    step_for(&f, &ok, &t, 400, &l, &r);
+    CHECK(l == 60 && r == -60); /* the edge wins: away from the left edge, even with a wall on the right */
+    step_for(&f, &ok, &t, 500, &l, &r);
+
+    step_for(&f, &wall, &t, 20, &l, &r);
+    CHECK(l == -60 && r == -60);
+    step_for(&f, &ok, &t, 20, &l, &r);
+    step_for(&f, &ok, &t, 380, &l, &r);
+    CHECK(l == 60 && r == -60); /* obstacle on the left: turn right */
     step_for(&f, &ok, &t, 500, &l, &r);
 
     step_for(&f, &wall, &t, 20, &l, &r);
@@ -84,8 +105,10 @@ static void fsm_fault_and_caught(void)
     fsm_start(&f, 60);
     fsm_step(&f, &lifted, 80, &l, &r);
     CHECK(f.state == ST_CAUGHT && l == 0 && r == 0);
-    fsm_in_t flags = {.edge_r = 1, .obstacle = 1, .lifted = 1};
+    fsm_in_t flags = {.edge_r = 1, .obstacle_l = 1, .lifted = 1};
     CHECK(fsm_flags(&flags) == (FL_EDGE | FL_OBSTACLE | FL_LIFTED));
+    fsm_in_t right_only = {.obstacle_r = 1};
+    CHECK(fsm_flags(&right_only) == FL_OBSTACLE);
 }
 
 static int lifted_after(const int16_t a[3], int n)
@@ -170,6 +193,47 @@ static void ctl_messages(void)
     CHECK(c.fsm.state == ST_FAULT && l == 0);
 }
 
+/* Two sonars: only the closer side counts as the obstacle, so the bot turns away from it. */
+static void ctl_sonar_sides(void)
+{
+    ctl_t c;
+    int8_t l, r;
+    struct {
+        uint16_t dl, dr;
+        int turn; /* +1 right, -1 left, 0 no obstacle */
+    } cases[] = {
+        {SONAR_NONE, SONAR_NONE, 0},
+        {OBSTACLE_CM, OBSTACLE_CM, 0}, /* at the limit is not too close */
+        {12, SONAR_NONE, 1},
+        {SONAR_NONE, 12, -1},
+        {10, 15, 1},
+        {15, 10, -1},
+        {10, 10, 1}, /* a tie turns right */
+        {5, 300, 1},
+    };
+    for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        ctl_init(&c, capture);
+        proto_msg_t start = {.type = MSG_ALARM_START, .len = 1, .payload = {60}};
+        ctl_rx(&c, &start, 0);
+        ctl_sense_t s = {.dist_cm = {cases[i].dl, cases[i].dr}, .acc = {0, 0, 16393}};
+        uint32_t t = 20;
+        nsent = 0;
+        ctl_tick(&c, &s, t, &l, &r);
+        CHECK(!!(sent[nsent - 1][3] & FL_OBSTACLE) == (cases[i].turn != 0));
+        if (!cases[i].turn) {
+            CHECK(l == 60 && r == 60);
+            continue;
+        }
+        CHECK(l == -60 && r == -60);
+        s.dist_cm[0] = s.dist_cm[1] = SONAR_NONE;
+        for (t += 20; t <= 440; t += 20) {
+            ctl_rx(&c, &(proto_msg_t){.type = MSG_HEARTBEAT}, t);
+            ctl_tick(&c, &s, t, &l, &r);
+        }
+        CHECK(l == cases[i].turn * 60 && r == -cases[i].turn * 60);
+    }
+}
+
 static void ctl_battery_flag(void)
 {
     ctl_t c;
@@ -194,6 +258,7 @@ int main(void)
     RUN(fsm_fault_and_caught);
     RUN(lift_detection);
     RUN(ctl_messages);
+    RUN(ctl_sonar_sides);
     RUN(ctl_battery_flag);
     return check_done("control");
 }

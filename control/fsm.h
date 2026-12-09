@@ -2,7 +2,7 @@
 #include <stdint.h>
 
 typedef struct {
-    uint8_t edge_l, edge_r, obstacle, lifted, link_ok;
+    uint8_t edge_l, edge_r, obstacle_l, obstacle_r, lifted, link_ok; /* obstacle_*: the closer side, at most one set */
 } fsm_in_t;
 
 typedef struct {

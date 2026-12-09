@@ -89,7 +89,7 @@ static void core1_main(void)
                 next_log = now + 10000;
                 logged_state = ctl.fsm.state;
                 logged_flags = ctl.last_flags;
-                printf("motion: state %u flags %u sonar %u edges %u%u%s\n", ctl.fsm.state, ctl.last_flags, s.dist_cm[0], s.edge_l, s.edge_r,
+                printf("motion: state %u flags %u sonar %u %u edges %u%u%s\n", ctl.fsm.state, ctl.last_flags, s.dist_cm[0], s.dist_cm[1], s.edge_l, s.edge_r,
                        active ? "" : " standby");
             }
             beats++;

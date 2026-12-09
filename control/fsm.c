@@ -27,7 +27,7 @@ void fsm_stop(fsm_t *f)
 
 uint8_t fsm_flags(const fsm_in_t *in)
 {
-    return (in->edge_l || in->edge_r ? FL_EDGE : 0) | (in->obstacle ? FL_OBSTACLE : 0) | (in->lifted ? FL_LIFTED : 0);
+    return (in->edge_l || in->edge_r ? FL_EDGE : 0) | (in->obstacle_l || in->obstacle_r ? FL_OBSTACLE : 0) | (in->lifted ? FL_LIFTED : 0);
 }
 
 void fsm_step(fsm_t *f, const fsm_in_t *in, uint32_t now, int8_t *left, int8_t *right)
@@ -46,10 +46,11 @@ void fsm_step(fsm_t *f, const fsm_in_t *in, uint32_t now, int8_t *left, int8_t *
     int8_t v = (int8_t)f->speed;
     uint32_t dt = now - f->t0;
 
-    if (f->phase == PH_RUN && (in->edge_l || in->edge_r || in->obstacle)) {
+    if (f->phase == PH_RUN && (in->edge_l || in->edge_r || in->obstacle_l || in->obstacle_r)) {
         f->phase = PH_BACK;
         f->t0 = now;
-        f->dir = in->edge_l ? 1 : in->edge_r ? -1 : 1;
+        /* Turn away from the trigger: +1 turns right. Edges win over obstacles. */
+        f->dir = in->edge_l ? 1 : in->edge_r ? -1 : in->obstacle_r ? -1 : 1;
         dt = 0;
     }
     if (f->phase == PH_BACK && dt >= BACK_MS) {

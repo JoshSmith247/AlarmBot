@@ -12,6 +12,7 @@
     { "type": "wokwi-servo", "id": "servoL", "top": 0, "left": -330, "attrs": {} },
     { "type": "wokwi-servo", "id": "servoR", "top": 80, "left": -330, "attrs": {} },
     { "type": "wokwi-hc-sr04", "id": "sonar", "top": 330, "left": -170, "attrs": { "distance": "100" } },
+    { "type": "wokwi-hc-sr04", "id": "sonarR", "top": 330, "left": 20, "attrs": { "distance": "100" } },
     { "type": "wokwi-slide-switch", "id": "edgeL", "top": 200, "left": -150, "attrs": {} },
     { "type": "wokwi-slide-switch", "id": "edgeR", "top": 260, "left": -150, "attrs": {} }
   ],
@@ -46,6 +47,10 @@
     [ "pico:GP8", "sonar:ECHO", "purple", [] ],
     [ "pico:3V3", "sonar:VCC", "red", [] ],
     [ "pico:GND.3", "sonar:GND", "black", [] ],
+    [ "pico:GP13", "sonarR:TRIG", "blue", [] ],
+    [ "pico:GP14", "sonarR:ECHO", "purple", [] ],
+    [ "pico:3V3", "sonarR:VCC", "red", [] ],
+    [ "pico:GND.4", "sonarR:GND", "black", [] ],
 
     [ "pico:GP9", "edgeL:2", "green", [] ],
     [ "edgeL:1", "pico:GND.3", "black", [] ],

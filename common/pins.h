@@ -1,6 +1,6 @@
 #pragma once
 
-/* One Pico 2 W. Pin map from the engineer's block diagram (Dec 2026), plus a second edge sensor.
+/* One Pico 2 W. Pin map from the engineer's block diagram (Dec 2026), plus a second edge sensor and a second sonar.
  * The 74AHCT125 lifts the servo pulses and the LED data to 5 V; everything else is 3.3 V. */
 
 #define PIN_SERVO_L 2 /* through the 74AHCT125 */
@@ -15,8 +15,10 @@
 
 #define PIN_EYES 6 /* LED data through the 74AHCT125: left eye panel, then the right one chained after it */
 
-#define PIN_TRIG 7 /* HC-SR04P */
-#define PIN_ECHO 8
+#define PIN_TRIG_L 7 /* HC-SR04P, left of the face, angled left */
+#define PIN_ECHO_L 8
+#define PIN_TRIG_R 13 /* HC-SR04P, right of the face, angled right */
+#define PIN_ECHO_R 14
 
 #define PIN_EDGE_L 9 /* TCRT5000 digital outputs */
 #define PIN_EDGE_R 12

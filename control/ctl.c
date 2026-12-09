@@ -23,7 +23,9 @@ void ctl_tick(ctl_t *c, const ctl_sense_t *s, uint32_t now, int8_t *left, int8_t
     fsm_in_t in = {
         .edge_l = s->edge_l,
         .edge_r = s->edge_r,
-        .obstacle = s->dist_cm[0] < OBSTACLE_CM || s->dist_cm[1] < OBSTACLE_CM,
+        /* Only the closer side is flagged, so the bot turns away from it; a tie counts as left. */
+        .obstacle_l = s->dist_cm[0] < OBSTACLE_CM && s->dist_cm[0] <= s->dist_cm[1],
+        .obstacle_r = s->dist_cm[1] < OBSTACLE_CM && s->dist_cm[1] < s->dist_cm[0],
         .lifted = lift_update(&c->lift, s->acc),
         .link_ok = link_alive(&c->link, now),
     };

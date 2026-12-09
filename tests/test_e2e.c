@@ -119,12 +119,24 @@ static void wake_flee_catch(void)
     run_ms(540);
     CHECK(left == 70 && right == 70);
 
-    /* obstacle */
+    /* obstacle on the left: back off, turn right */
     sense.dist_cm[0] = 12;
     run_ms(40);
     sense.dist_cm[0] = SONAR_NONE;
     CHECK(left < 0 && right < 0);
-    run_ms(1000);
+    CHECK(app.flags_seen & FL_OBSTACLE);
+    run_ms(420);
+    CHECK(left > 0 && right < 0);
+    run_ms(540);
+
+    /* obstacle on the right: back off, turn left */
+    sense.dist_cm[1] = 12;
+    run_ms(40);
+    sense.dist_cm[1] = SONAR_NONE;
+    CHECK(left < 0 && right < 0);
+    run_ms(420);
+    CHECK(left < 0 && right > 0);
+    run_ms(540);
 
     /* picked up: caught, everything stops */
     pick_up();

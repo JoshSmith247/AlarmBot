@@ -1,4 +1,9 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AlarmBot Wiring</title>
+<meta name="claude:search" content="Wiring schematic for a small robot alarm clock built on one Pico 2 W. Shows which pin goes to each servo, sensor, display, LED panel and buzzer, the battery power path, and tables of pins, current draw and firmware settings. A hardware wiring diagram and pinout reference.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -64,7 +69,7 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 <div class="wrap">
 <header>
   <h1>AlarmBot Wiring</h1>
-  <p class="sub">One Pico 2 W, following the engineer's block diagram, with a second edge sensor added. Pin numbers are the ones the firmware uses (<code>common/pins.h</code>). Items tagged <span class="tag">to confirm</span> differ from her diagram or fill a gap in it.</p>
+  <p class="sub">One Pico 2 W, following the engineer's block diagram, with a second edge sensor and a second sonar added. Pin numbers are the ones the firmware uses (<code>common/pins.h</code>). Items tagged <span class="tag">to confirm</span> differ from her diagram or fill a gap in it.</p>
 </header>
 
 <section class="confirm">
@@ -73,13 +78,14 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
     <li><strong>Pico 2 W</strong> instead of the Pico 2, for Wi-Fi. Same size and pinout; her pins avoid the ones the Wi-Fi chip uses.</li>
     <li><strong>Second edge sensor on GP12.</strong> Her diagram has one on GP9; the firmware now treats GP9 as the left sensor and GP12 as the right one, so the bot can turn away from an edge.</li>
     <li><strong>Sonar pins:</strong> the firmware assumes GP7 is TRIG and GP8 is ECHO.</li>
+    <li><strong>Second sonar on GP13 (TRIG) and GP14 (ECHO).</strong> Her diagram has one; the firmware now treats GP7/GP8 as the left sonar and GP13/GP14 as the right one, each angled outward in the face's <code>sonar_frame_L</code> / <code>_R</code>, so the bot turns away from whichever side sees an obstacle closer.</li>
     <li><strong>LED panels:</strong> her diagram shows one 8×8 matrix on GP6. The firmware drives two panels chained on GP6 (left eye first, its DOUT to the right eye's DIN), about 30 mA at the dim setting.</li>
   </ol>
 </section>
 
 <figure>
 <div class="scroll">
-<svg viewBox="0 0 1160 700" role="img" aria-label="Wiring for the single Pico 2 W. GP2 and GP3 drive the servos and GP6 drives two chained LED panels, all through the 74AHCT125. GP10 switches the buzzer through a 2N3904. GP4 and GP5 are a shared I2C bus to the OLED and IMU, with IMU INT1 on GP11. GP7 and GP8 run the sonar, GP9 and GP12 read the edge sensors. A 4xAA NiMH pack feeds the battery rail; a 1N5822 feeds the LED panels and a 1N5817 feeds VSYS; the Pico's 3V3 pin feeds the sensors." font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12">
+<svg viewBox="0 0 1160 700" role="img" aria-label="Wiring for the single Pico 2 W. GP2 and GP3 drive the servos and GP6 drives two chained LED panels, all through the 74AHCT125. GP10 switches the buzzer through a 2N3904. GP4 and GP5 are a shared I2C bus to the OLED and IMU, with IMU INT1 on GP11. GP7 and GP8 run the left sonar and GP13 and GP14 the right one; GP9 and GP12 read the edge sensors. A 4xAA NiMH pack feeds the battery rail; a 1N5822 feeds the LED panels and a 1N5817 feeds VSYS; the Pico's 3V3 pin feeds the sensors." font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-size="12">
   <defs>
     <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker>
   </defs>
@@ -95,6 +101,7 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
     <text x="682" y="124">GP4 SDA</text><text x="682" y="149">GP5 SCL</text><text x="682" y="189" fill="var(--muted)">GP11 INT</text>
     <text x="682" y="239">GP7</text><text x="682" y="264">GP8</text>
     <text x="682" y="324">GP9</text><text x="682" y="354">GP12</text>
+    <text x="682" y="394">GP13</text><text x="682" y="419">GP14</text>
     <text x="682" y="444">3V3</text><text x="682" y="462" fill="var(--muted)">VSYS ↓</text>
   </g>
 
@@ -171,14 +178,14 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
 
   <!-- sonar -->
   <rect x="860" y="215" width="270" height="65" rx="4" fill="var(--panel)" stroke="currentColor"/>
-  <text x="1120" y="239" text-anchor="end" fill="currentColor" font-family="IBM Plex Sans, system-ui, sans-serif" font-weight="600">Ultrasonic sensor</text>
+  <text x="1120" y="239" text-anchor="end" fill="currentColor" font-family="IBM Plex Sans, system-ui, sans-serif" font-weight="600">Left ultrasonic</text>
   <text x="1120" y="255" text-anchor="end" fill="var(--muted)" font-size="11">HC-SR04P at 3.3 V</text>
   <g font-size="12" fill="currentColor"><text x="870" y="239">TRIG</text><text x="870" y="264">ECHO</text></g>
   <g fill="none" stroke="var(--gpio)" stroke-width="2">
     <line x1="690" y1="235" x2="858" y2="235" marker-end="url(#ar)"/>
     <line x1="860" y1="260" x2="692" y2="260" marker-end="url(#ar)"/>
   </g>
-  <text x="775" y="227" text-anchor="middle" font-size="11" fill="var(--muted)">TRIG/ECHO order to confirm</text>
+  <text x="775" y="227" text-anchor="middle" font-size="11" fill="var(--muted)">pin order to confirm</text>
 
   <!-- edge sensors -->
   <rect x="860" y="300" width="270" height="70" rx="4" fill="var(--panel)" stroke="currentColor"/>
@@ -192,9 +199,20 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
   </g>
   <text x="775" y="312" text-anchor="middle" font-size="11" fill="var(--gpio)">high = edge</text>
 
+  <!-- right sonar (added) -->
+  <rect x="860" y="375" width="270" height="55" rx="4" fill="var(--panel)" stroke="currentColor" stroke-dasharray="4 3"/>
+  <text x="1120" y="396" text-anchor="end" fill="currentColor" font-family="IBM Plex Sans, system-ui, sans-serif" font-weight="600">Right ultrasonic</text>
+  <text x="1120" y="412" text-anchor="end" fill="var(--muted)" font-size="11">HC-SR04P at 3.3 V</text>
+  <text x="1120" y="425" text-anchor="end" fill="var(--new-fg)" font-size="11">added</text>
+  <g font-size="12" fill="currentColor"><text x="870" y="394">TRIG</text><text x="870" y="419">ECHO</text></g>
+  <g fill="none" stroke="var(--gpio)" stroke-width="2" stroke-dasharray="6 4">
+    <line x1="690" y1="390" x2="858" y2="390" marker-end="url(#ar)"/>
+    <line x1="860" y1="415" x2="692" y2="415" marker-end="url(#ar)"/>
+  </g>
+
   <!-- 3V3 rail -->
   <line x1="690" y1="440" x2="1130" y2="440" stroke="var(--three)" stroke-width="2"/>
-  <text x="1130" y="432" text-anchor="end" font-size="11" fill="var(--three)">3V3 from the Pico → OLED, IMU, sonar, edge sensors</text>
+  <text x="1130" y="456" text-anchor="end" font-size="11" fill="var(--three)">3V3 from the Pico → OLED, IMU, both sonars, edge sensors</text>
 
   <!-- power -->
   <rect x="40" y="520" width="140" height="160" rx="4" fill="var(--panel)" stroke="currentColor"/>
@@ -251,12 +269,14 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
       <tr><td class="pin"><span class="sw" style="background:var(--i2c)"></span>GP4</td><td>I2C0 SDA: OLED and IMU</td><td class="note">One bus, shared by both.</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--i2c)"></span>GP5</td><td>I2C0 SCL: OLED and IMU</td><td class="note">OLED at 0x3C, IMU at 0x6A (0x6B also tried).</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--data)"></span>GP6</td><td>LED data, via 74AHCT125</td><td class="note">Left eye DIN; its DOUT to the right eye's DIN. <span class="tag">to confirm</span></td></tr>
-      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP7</td><td>Sonar TRIG</td><td class="note"><span class="tag">to confirm</span></td></tr>
-      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP8</td><td>Sonar ECHO</td><td class="note">Safe because the sonar runs at 3.3 V.</td></tr>
+      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP7</td><td>Left sonar TRIG</td><td class="note"><span class="tag">to confirm</span></td></tr>
+      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP8</td><td>Left sonar ECHO</td><td class="note">Safe because the sonar runs at 3.3 V.</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP9</td><td>Left edge sensor DO</td><td class="note">High means no floor below.</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP10</td><td>2N3904 base (through its resistor)</td><td class="note">High sounds the buzzer.</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--muted)"></span>GP11</td><td>IMU INT1</td><td class="note">Wired, not used by the firmware.</td></tr>
       <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP12</td><td>Right edge sensor DO</td><td class="note"><span class="tag">added</span> Same part and wiring as the left one.</td></tr>
+      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP13</td><td>Right sonar TRIG</td><td class="note"><span class="tag">added</span> Same part and wiring as the left one.</td></tr>
+      <tr><td class="pin"><span class="sw" style="background:var(--gpio)"></span>GP14</td><td>Right sonar ECHO</td><td class="note">3.3 V part, so no divider needed.</td></tr>
     </tbody>
   </table>
   </div>
@@ -275,12 +295,12 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
       <tr><td>Battery rail → 1N5817</td><td>Pico VSYS</td><td class="pin">—</td></tr>
       <tr><td>Pico 3V3</td><td>OLED</td><td class="pin">~20 mA</td></tr>
       <tr><td>Pico 3V3</td><td>IMU</td><td class="pin">~1 mA</td></tr>
-      <tr><td>Pico 3V3</td><td>Sonar</td><td class="pin">~3 mA</td></tr>
+      <tr><td>Pico 3V3</td><td>Sonars (×2)</td><td class="pin">~3 mA each</td></tr>
       <tr><td>Pico 3V3</td><td>Edge sensors (×2)</td><td class="pin">~20 mA each</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="sub" style="margin-top:10px">Draw figures are from her diagram, with one more edge sensor. At the firmware's dim setting, both LED panels together stay far below the 500 mA cap.</p>
+  <p class="sub" style="margin-top:10px">Draw figures are from her diagram, with one more edge sensor and one more sonar. At the firmware's dim setting, both LED panels together stay far below the 500 mA cap.</p>
 </section>
 </div>
 
@@ -292,7 +312,7 @@ ol { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
     <tbody>
       <tr><td class="pin">MOTOR_SIGN_L / _R</td><td class="pin">1 / -1</td><td class="note">A wheel turns the wrong way when fleeing.</td></tr>
       <tr><td class="pin">EDGE_ACTIVE</td><td class="pin">1</td><td class="note">The bot reacts to the floor and ignores real edges.</td></tr>
-      <tr><td class="pin">PIN_TRIG / PIN_ECHO</td><td class="pin">7 / 8</td><td class="note">The sonar is wired the other way round.</td></tr>
+      <tr><td class="pin">PIN_TRIG_L / PIN_ECHO_L<br>PIN_TRIG_R / PIN_ECHO_R</td><td class="pin">7 / 8<br>13 / 14</td><td class="note">A sonar is wired the other way round, or the left and right ones are swapped (the bot turns toward obstacles).</td></tr>
       <tr><td class="pin">EYES_LEFT_FIRST</td><td class="pin">1</td><td class="note">The right eye's panel is first in the chain.</td></tr>
       <tr><td class="pin">EYES_SERPENTINE</td><td class="pin">1</td><td class="note">Every other row of the eyes looks shifted or mirrored.</td></tr>
       <tr><td class="pin">EYES_ROTATE180</td><td class="pin">0</td><td class="note">The faces show upside down.</td></tr>

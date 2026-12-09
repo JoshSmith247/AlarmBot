@@ -54,8 +54,10 @@ void hw_init(void)
 
     in_pin(PIN_EDGE_L);
     in_pin(PIN_EDGE_R);
-    out_pin(PIN_TRIG);
-    in_pin(PIN_ECHO);
+    out_pin(PIN_TRIG_L);
+    in_pin(PIN_ECHO_L);
+    out_pin(PIN_TRIG_R);
+    in_pin(PIN_ECHO_R);
 
     for (uint8_t a = 0x6A; a <= 0x6B && !imu_addr; a++) {
         uint8_t who;
@@ -86,17 +88,17 @@ void hw_motors(int8_t left, int8_t right)
     servo_us(PIN_SERVO_R, right, MOTOR_SIGN_R);
 }
 
-static uint16_t sonar_cm(void)
+static uint16_t sonar_cm(uint trig, uint echo)
 {
-    gpio_put(PIN_TRIG, 1);
+    gpio_put(trig, 1);
     sleep_us(10);
-    gpio_put(PIN_TRIG, 0);
+    gpio_put(trig, 0);
     uint64_t t = time_us_64();
-    while (!gpio_get(PIN_ECHO))
+    while (!gpio_get(echo))
         if (time_us_64() - t > 2000)
             return SONAR_NONE;
     t = time_us_64();
-    while (gpio_get(PIN_ECHO))
+    while (gpio_get(echo))
         if (time_us_64() - t > 12000)
             return SONAR_NONE;
     return (time_us_64() - t) / 58;
@@ -128,12 +130,17 @@ void hw_sense(ctl_sense_t *s, int sonar)
     s->edge_l = gpio_get(PIN_EDGE_L) == EDGE_ACTIVE;
     s->edge_r = gpio_get(PIN_EDGE_R) == EDGE_ACTIVE;
 
-    /* One sonar, pinged every third 20 ms tick: the HC-SR04 wants 60 ms between pings. */
-    s->dist_cm[1] = SONAR_NONE;
-    if (!sonar)
-        s->dist_cm[0] = SONAR_NONE;
-    else if (turn++ % 3 == 0)
-        s->dist_cm[0] = sonar_cm();
+    /* One ping every third 20 ms tick, left and right in turn, so each echo has 60 ms to die
+     * away before the other sensor listens. Each side is refreshed every 120 ms. */
+    if (!sonar) {
+        s->dist_cm[0] = s->dist_cm[1] = SONAR_NONE;
+    } else if (turn % 3 == 0) {
+        if (turn % 6 == 0)
+            s->dist_cm[0] = sonar_cm(PIN_TRIG_L, PIN_ECHO_L);
+        else
+            s->dist_cm[1] = sonar_cm(PIN_TRIG_R, PIN_ECHO_R);
+    }
+    turn = (turn + 1) % 6;
 
     uint8_t b[6];
     if (imu_addr && imu_read(imu_addr, IMU_OUTX_XL, b, 6)) {

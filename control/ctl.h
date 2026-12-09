@@ -15,7 +15,7 @@ typedef void (*send_fn)(uint8_t type, const uint8_t *payload, uint8_t len);
 
 typedef struct {
     uint8_t edge_l, edge_r;
-    uint16_t dist_cm[2];
+    uint16_t dist_cm[2]; /* left, right sonar; SONAR_NONE when nothing is in range */
     int16_t acc[3];
     uint16_t batt_mv; /* 0 when not measured */
 } ctl_sense_t;
